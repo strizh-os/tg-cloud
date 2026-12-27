@@ -6,7 +6,7 @@
 
 Личное облако в закрытом канале Telegram. Приложение для Windows.
 
-[Скачать последнюю версию](https://github.com/Irrenriel/TG-Cloud/releases/latest)
+[Скачать последнюю версию](https://github.com/strizh-os/tg-cloud/releases/latest)
 
 </div>
 
@@ -36,7 +36,7 @@ built-in updates. Not affiliated with TeleDrive or Telegram.*
 
 ## Установка
 
-1. Скачайте `.msi` со [страницы релизов](https://github.com/Irrenriel/TG-Cloud/releases/latest) и запустите. Права администратора не нужны.
+1. Скачайте `.msi` со [страницы релизов](https://github.com/strizh-os/tg-cloud/releases/latest) и запустите. Права администратора не нужны.
 2. Установщик не подписан, поэтому Windows может показать предупреждение: «Подробнее», затем «Выполнить в любом случае».
 3. При первом запуске понадобятся `api_id` и `api_hash` с [my.telegram.org](https://my.telegram.org).
 
