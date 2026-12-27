@@ -2,6 +2,7 @@ package com.drdisagree.teledrive.desktop.share
 
 import com.drdisagree.teledrive.core.common.SafeLog
 import com.drdisagree.teledrive.core.dav.DavServer
+import com.drdisagree.teledrive.core.dav.DriveDavEdits
 import com.drdisagree.teledrive.core.dav.DriveDavTree
 import com.drdisagree.teledrive.core.files.AppStoragePaths
 import com.drdisagree.teledrive.domain.repository.ChannelRepository
@@ -18,6 +19,7 @@ import kotlinx.coroutines.flow.onEach
 /** Keeps the drives visible in RustyFiles while the setting is on. */
 class DriveSharing(
     private val tree: DriveDavTree,
+    private val edits: DriveDavEdits,
     private val channels: ChannelRepository,
     private val settings: SettingsRepository,
     private val storagePaths: AppStoragePaths
@@ -52,7 +54,7 @@ class DriveSharing(
         val saved = File(storagePaths.filesDir, "file-manager-port")
         token = ByteArray(TOKEN_BYTES).also { SecureRandom().nextBytes(it) }
             .joinToString("") { "%02x".format(it) }
-        val started = DavServer(tree, token)
+        val started = DavServer(tree, token, edits)
         port = started.start(runCatching { saved.readText().trim().toInt() }.getOrDefault(0))
         server = started
         saved.writeText("$port")

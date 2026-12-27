@@ -1229,5 +1229,5 @@
     <string name="about_update_downloading">Обновление скачивается…</string>
     <string name="settings_group_file_manager">Файловый менеджер</string>
     <string name="settings_file_manager">Показывать диск в RustyFiles</string>
-    <string name="settings_file_manager_summary">Папки облака появятся в боковой панели через дополнение hyperdrive: их можно смотреть и скачивать. TG-Cloud продолжит работать после закрытия окна.</string>
+    <string name="settings_file_manager_summary">Папки облака появятся в боковой панели через дополнение hyperdrive: файлы можно открывать, загружать, переименовывать и удалять в корзину. TG-Cloud продолжит работать после закрытия окна.</string>
 </resources>

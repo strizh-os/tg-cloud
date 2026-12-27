@@ -1185,5 +1185,5 @@
     <string name="about_update_downloading">Downloading the update…</string>
     <string name="settings_group_file_manager">File manager</string>
     <string name="settings_file_manager">Show the drive in RustyFiles</string>
-    <string name="settings_file_manager_summary">Cloud folders appear in its sidebar through the hyperdrive add-on, for viewing and downloading. TG-Cloud keeps running after its window is closed.</string>
+    <string name="settings_file_manager_summary">Cloud folders appear in its sidebar through the hyperdrive add-on. Files can be opened, uploaded, renamed and moved to the trash. TG-Cloud keeps running after its window is closed.</string>
 </resources>

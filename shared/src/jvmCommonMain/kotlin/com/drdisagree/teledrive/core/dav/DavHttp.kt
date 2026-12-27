@@ -5,19 +5,24 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.net.URLDecoder
 
-/** [headers] have names in small letters. */
+/** [headers] have names in small letters. The body is still to be read from the connection. */
 internal class DavRequest(
     val method: String,
     val path: List<String>,
     val headers: Map<String, String>
-)
+) {
+    /** Null when the sender does not say. */
+    val bodySize: Long?
+        get() = headers["content-length"]?.toLongOrNull()
+            ?: 0L.takeIf { "transfer-encoding" !in headers }
+}
 
 /** The little of HTTP that [DavServer] needs: one request to a connection. */
 internal object DavHttp {
 
     private const val MAX_LINE = 16 * 1024
     private const val MAX_HEADERS = 100
-    private const val MAX_BODY = 64L * 1024
+    private const val MAX_BODY = 1024L * 1024
 
     fun head(output: OutputStream, status: String, vararg headers: Pair<String, String>) =
         writeHead(output, status, headers.toList() + ("Content-Length" to "0"))
@@ -45,13 +50,17 @@ internal object DavHttp {
             headers[line.substringBefore(':').trim().lowercase()] = line.substringAfter(':', "").trim()
         }
 
-        // Closing with an unread body resets the connection before the reply arrives.
-        val body = headers["content-length"]?.toLongOrNull() ?: 0L
-        if (body in 1..MAX_BODY) input.skipNBytes(body)
+        return DavRequest(parts[0].uppercase(), pathOf(parts[1]), headers)
+    }
 
-        val path = parts[1].substringBefore('?').split('/').filter { it.isNotEmpty() }
-            .map { URLDecoder.decode(it.replace("+", "%2B"), "UTF-8") }
-        return DavRequest(parts[0].uppercase(), path, headers)
+    fun pathOf(address: String): List<String> = address.substringBefore('?').split('/')
+        .filter { it.isNotEmpty() }
+        .map { URLDecoder.decode(it.replace("+", "%2B"), "UTF-8") }
+
+    /** Closing with an unread body resets the connection before the reply arrives. */
+    fun skipBody(request: DavRequest, input: InputStream) {
+        val size = request.bodySize ?: return
+        if (size in 1..MAX_BODY) input.skipNBytes(size)
     }
 
     private fun readLine(input: InputStream): String? {

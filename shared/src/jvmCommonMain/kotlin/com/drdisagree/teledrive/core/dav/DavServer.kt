@@ -4,6 +4,7 @@ import com.drdisagree.teledrive.core.common.SafeLog
 import com.drdisagree.teledrive.core.media.parseByteRange
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
+import java.io.InputStream
 import java.io.OutputStream
 import java.net.InetAddress
 import java.net.ServerSocket
@@ -13,10 +14,17 @@ import java.util.concurrent.Executors
 import kotlinx.coroutines.runBlocking
 
 /**
- * Shows the drive to file managers on this computer over WebDAV. Read only, bound to the loopback
- * address, and every request must carry [token].
+ * Shows the drive to file managers on this computer over WebDAV. Bound to the loopback address, and
+ * every request must carry [token]. Read only without [edits].
  */
-class DavServer(private val tree: DavTree, private val token: String) {
+class DavServer(
+    private val tree: DavTree,
+    private val token: String,
+    edits: DavEdits? = null
+) {
+
+    private val writer = edits?.let { DavWriter(it, ::find) }
+    private val methods = if (edits == null) READING else "$READING, $WRITING"
 
     private var server: ServerSocket? = null
     private val pool = Executors.newCachedThreadPool { task ->
@@ -55,22 +63,27 @@ class DavServer(private val tree: DavTree, private val token: String) {
                 val input = BufferedInputStream(socket.getInputStream())
                 val output = BufferedOutputStream(socket.getOutputStream())
                 val request = DavHttp.readRequest(input) ?: return
-                runBlocking { respond(request, output) }
+                runBlocking { respond(request, input, output) }
                 output.flush()
             }
         }.onFailure { SafeLog.d(TAG, "connection ended: ${it::class.simpleName} ${it.message}") }
     }
 
-    private suspend fun respond(request: DavRequest, output: OutputStream) {
+    private suspend fun respond(request: DavRequest, input: InputStream, output: OutputStream) {
         if (!allowed(request.headers["authorization"])) {
             return DavHttp.head(output, "401 Unauthorized", "WWW-Authenticate" to "Bearer")
         }
 
+        if (writer != null && request.method in WRITING.split(", ")) {
+            return writer.respond(request, input, output)
+        }
+
+        DavHttp.skipBody(request, input)
         when (request.method) {
-            "OPTIONS" -> DavHttp.head(output, "200 OK", "DAV" to "1", "Allow" to METHODS)
+            "OPTIONS" -> DavHttp.head(output, "200 OK", "DAV" to "1", "Allow" to methods)
             "PROPFIND" -> list(request, output)
             "GET", "HEAD" -> send(request, output)
-            else -> DavHttp.head(output, "405 Method Not Allowed", "Allow" to METHODS)
+            else -> DavHttp.head(output, "405 Method Not Allowed", "Allow" to methods)
         }
     }
 
@@ -97,7 +110,7 @@ class DavServer(private val tree: DavTree, private val token: String) {
 
     private suspend fun send(request: DavRequest, output: OutputStream) {
         val node = find(request.path) ?: return DavHttp.head(output, "404 Not Found")
-        if (node.isFolder) return DavHttp.head(output, "405 Method Not Allowed", "Allow" to METHODS)
+        if (node.isFolder) return DavHttp.head(output, "405 Method Not Allowed", "Allow" to methods)
         val source = node.id?.let { tree.open(it) } ?: return DavHttp.head(output, "403 Forbidden")
 
         source.use {
@@ -152,7 +165,8 @@ class DavServer(private val tree: DavTree, private val token: String) {
         const val BACKLOG = 32
         const val CHUNK = 256 * 1024
         const val READ_TIMEOUT_MS = 60_000
-        const val METHODS = "OPTIONS, PROPFIND, GET, HEAD"
+        const val READING = "OPTIONS, PROPFIND, GET, HEAD"
+        const val WRITING = "PUT, MKCOL, DELETE, MOVE, COPY"
         const val FALLBACK_MIME = "application/octet-stream"
         const val TAG = "DavServer"
     }

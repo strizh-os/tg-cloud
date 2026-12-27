@@ -697,6 +697,9 @@
     <ID>ReturnCount:DavHttp.kt:DavHttp$fun readRequest: DavRequest?</ID>
     <ID>ReturnCount:DavServer.kt:DavServer$private suspend fun find: DavNode?</ID>
     <ID>ReturnCount:DavServer.kt:DavServer$private suspend fun send</ID>
+    <ID>ReturnCount:DavWriter.kt:DavWriter$private suspend fun createFolder: String</ID>
+    <ID>ReturnCount:DavWriter.kt:DavWriter$private suspend fun put: String</ID>
+    <ID>ReturnCount:DavWriter.kt:DavWriter$private suspend fun transfer: String</ID>
     <ID>ReturnCount:DecideBackupActionUseCase.kt:DecideBackupActionUseCase$operator fun invoke: BackupDecision</ID>
     <ID>ReturnCount:DesktopFileRevealer.kt:DesktopFileRevealer$override fun reveal: Boolean</ID>
     <ID>ReturnCount:DesktopMaintenanceScheduler.kt:DesktopMaintenanceScheduler$private suspend fun checkForUpdate</ID>
@@ -716,6 +719,8 @@
     <ID>ReturnCount:DirectoryExpansion.kt:fun expandDirectory: List&lt;ImportSource&gt;?</ID>
     <ID>ReturnCount:DocumentTreePaths.kt:DocumentTreePaths$fun treeToFilePath: String?</ID>
     <ID>ReturnCount:DocumentTreePaths.kt:DocumentTreePaths$private fun removableVolumeRoot: String?</ID>
+    <ID>ReturnCount:DriveDavEdits.kt:DriveDavEdits$private suspend fun moveFile: DavResult</ID>
+    <ID>ReturnCount:DriveDavEdits.kt:DriveDavEdits$private suspend fun moveFolder: DavResult</ID>
     <ID>ReturnCount:DriveDavTree.kt:DriveDavTree$override suspend fun children: List&lt;DavNode&gt;</ID>
     <ID>ReturnCount:DriveDavTree.kt:DriveDavTree$override suspend fun open: MediaByteSource?</ID>
     <ID>ReturnCount:DriveFolderMapper.kt:DriveFolderMapper$fun relativeFolder: String</ID>
@@ -833,6 +838,7 @@
     <ID>ReturnCount:VlcPlayback.kt:VlcPlayback$private fun bundled: VlcBundle?</ID>
     <ID>ReturnCount:WindowsFullscreen.kt:WindowsFullscreen$private fun enter</ID>
     <ID>ReturnCount:WindowsMeteredProbe.kt:WindowsMeteredProbe$override fun isMetered: Boolean?</ID>
+    <ID>StringShouldBeRawString:DavWriterTest.kt:DavWriterTest$"PUT /1/a.txt HTTP/1.1\r\nAuthorization: Bearer $TOKEN\r\nContent-Length: 100\r\n\r\nhalf"</ID>
     <ID>StringShouldBeRawString:DesktopAutoStart.kt:DesktopAutoStart.Companion$"Software\\Microsoft\\Windows\\CurrentVersion\\Run"</ID>
     <ID>StringShouldBeRawString:DriveFolderMapperTest.kt:DriveFolderMapperTest$"C:\\Users\\you\\Pictures\\Trip"</ID>
     <ID>StringShouldBeRawString:DriveFolderMapperTest.kt:DriveFolderMapperTest$"C:\\Users\\you\\Pictures\\a.jpg"</ID>
@@ -883,6 +889,7 @@
     <ID>TooManyFunctions:DavServerTest.kt:DavServerTest</ID>
     <ID>TooManyFunctions:DesktopTelegramClient.kt:DesktopTelegramClient : TelegramClient</ID>
     <ID>TooManyFunctions:DesktopThumbnailStore.kt:DesktopThumbnailStore : ThumbnailStore</ID>
+    <ID>TooManyFunctions:DriveDavEdits.kt:DriveDavEdits : DavEdits</ID>
     <ID>TooManyFunctions:DriveKeys.kt:DriveKeys</ID>
     <ID>TooManyFunctions:EvaluateExclusionsUseCaseTest.kt:EvaluateExclusionsUseCaseTest</ID>
     <ID>TooManyFunctions:FakeTelegram.kt:FakeTelegram : TelegramClient</ID>

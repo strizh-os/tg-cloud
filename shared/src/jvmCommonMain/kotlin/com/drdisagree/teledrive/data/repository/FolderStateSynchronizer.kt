@@ -55,10 +55,17 @@ class FolderStateSynchronizer(
      */
     suspend fun push() = mutex.withLock { publish(pointIndexAt = null) }
 
+    /** The same for a drive that is not the open one, so nothing waits until it is opened. */
+    suspend fun push(chatId: Long) = mutex.withLock { publish(pointIndexAt = null, chatId = chatId) }
+
     suspend fun pointIndexAt(messageId: Long) = mutex.withLock { publish(pointIndexAt = messageId) }
 
-    private suspend fun publish(pointIndexAt: Long?) {
-        val chatId = storageChatId()
+    private suspend fun publish(pointIndexAt: Long?, chatId: Long? = null) {
+        val open = storageChatId()
+        publish(pointIndexAt, chatId ?: open, isOpen = chatId == null || chatId == open)
+    }
+
+    private suspend fun publish(pointIndexAt: Long?, chatId: Long, isOpen: Boolean) {
         val existing = findStateDocuments(chatId)
         var remote: RemoteFolderState? = null
 
@@ -117,7 +124,7 @@ class FolderStateSynchronizer(
 
         tombstoneDao.deleteOlderThan(deletionCutoff())
         captionOverrideDao.deleteRemovalsOlderThan(chatId, deletionCutoff())
-        indexMessageId = state.indexMessageId
+        if (isOpen) indexMessageId = state.indexMessageId
     }
 
     /**

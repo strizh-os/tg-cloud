@@ -16,7 +16,9 @@ import com.drdisagree.teledrive.core.crypto.TdlibDatabaseKeyProviderImpl
 import com.drdisagree.teledrive.core.crypto.WrappedKeyRepository
 import com.drdisagree.teledrive.core.dispatchers.DefaultDispatcherProvider
 import com.drdisagree.teledrive.core.dispatchers.DispatcherProvider
+import com.drdisagree.teledrive.core.dav.DriveDavEdits
 import com.drdisagree.teledrive.core.dav.DriveDavTree
+import com.drdisagree.teledrive.core.dav.FolderPushes
 import com.drdisagree.teledrive.core.files.AppStoragePaths
 import com.drdisagree.teledrive.core.files.DownloadWriter
 import com.drdisagree.teledrive.core.files.FileImporter
@@ -197,6 +199,8 @@ val desktopModule = module {
     singleOf(::DesktopAutoStart)
     singleOf(::DesktopBackgroundPolicy)
     singleOf(::DriveDavTree)
+    singleOf(::FolderPushes)
+    singleOf(::DriveDavEdits)
     singleOf(::DriveSharing)
     singleOf(::DesktopLocalDataWiper) bind LocalDataWiper::class
     singleOf(::DesktopPublishScheduler) bind PublishScheduler::class
