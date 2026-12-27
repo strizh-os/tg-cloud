@@ -1,7 +1,10 @@
 package com.drdisagree.teledrive.core.dav
 
 import com.drdisagree.teledrive.core.crypto.StreamCrypto
+import com.drdisagree.teledrive.core.files.StorageInspector
+import com.drdisagree.teledrive.core.media.FakeDisk
 import com.drdisagree.teledrive.core.media.MediaSourceFactory
+import com.drdisagree.teledrive.core.media.StreamedFiles
 import com.drdisagree.teledrive.data.local.entity.FileEntity
 import com.drdisagree.teledrive.data.local.entity.FolderEntity
 import com.drdisagree.teledrive.data.repository.FakeSettings
@@ -74,7 +77,13 @@ class DriveDavTreeTest {
             harness.telegram,
             StreamCrypto(),
             harness.driveKeys,
-            harness.database.filePartDao()
+            harness.database.filePartDao(),
+            StreamedFiles(
+                harness.telegram,
+                harness.database.transferDao(),
+                FakeSettings(preferences),
+                StorageInspector(FakeDisk(Long.MAX_VALUE) { 0 })
+            )
         ),
         FakeSettings(preferences)
     )

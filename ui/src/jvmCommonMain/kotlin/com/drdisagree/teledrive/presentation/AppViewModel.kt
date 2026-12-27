@@ -11,6 +11,7 @@ import com.drdisagree.teledrive.core.update.AppRelease
 import com.drdisagree.teledrive.core.update.AppUpdater
 import com.drdisagree.teledrive.core.update.UpdateChecker
 import com.drdisagree.teledrive.core.update.UpdateNotices
+import com.drdisagree.teledrive.core.update.offer
 import com.drdisagree.teledrive.data.repository.LocalDataWiper
 import com.drdisagree.teledrive.domain.model.BackupTrigger
 import com.drdisagree.teledrive.domain.model.LayoutDensity
@@ -119,7 +120,7 @@ class AppViewModel(
         checkForUpdate()
 
         updateNotices.found
-            .onEach { release -> offer(release) }
+            .onEach { release -> _pendingUpdate.value = appUpdater.offer(release) }
             .launchIn(viewModelScope)
 
         telegramAuthRepository.sessionRevoked
@@ -206,13 +207,8 @@ class AppViewModel(
             val release = updateChecker.newerRelease().getOrElse { return@launch }
             settingsRepository.update { it.copy(lastUpdateCheckAt = System.currentTimeMillis()) }
             if (!force && release?.version == prefs.skippedUpdateVersion) return@launch
-            if (release == null) _pendingUpdate.value = null else offer(release)
+            _pendingUpdate.value = release?.let { appUpdater.offer(it) }
         }
-    }
-
-    /** Asks only once the installer is in place, so accepting it takes a moment. */
-    private suspend fun offer(release: AppRelease) {
-        _pendingUpdate.value = release.copy(readyToInstall = appUpdater.prepare(release))
     }
 
     fun resetSession() {

@@ -12,3 +12,7 @@ object NoAppUpdater : AppUpdater {
     override suspend fun prepare(release: AppRelease): Boolean = false
     override fun installAndRestart() = Unit
 }
+
+/** Asks only once the installer is in place, so accepting it takes a moment. */
+suspend fun AppUpdater.offer(release: AppRelease): AppRelease =
+    release.copy(readyToInstall = prepare(release))
