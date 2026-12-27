@@ -11,6 +11,7 @@ import java.net.ServerSocket
 import java.net.Socket
 import java.security.MessageDigest
 import java.util.concurrent.Executors
+import java.util.concurrent.Semaphore
 import kotlinx.coroutines.runBlocking
 
 /**
@@ -30,6 +31,9 @@ class DavServer(
     private val pool = Executors.newCachedThreadPool { task ->
         Thread(task, "dav").apply { isDaemon = true }
     }
+
+    /** Any program on the computer can connect, long before it shows a token. */
+    private val places = Semaphore(MOST_AT_ONCE)
 
     /** Returns the port in use: [preferredPort] when it is free. */
     @Synchronized
@@ -52,8 +56,18 @@ class DavServer(
     private fun accept(socket: ServerSocket) {
         while (!socket.isClosed) {
             val client = runCatching { socket.accept() }.getOrNull() ?: break
-            pool.execute { handle(client) }
+            if (places.tryAcquire()) {
+                pool.execute { serve(client) }
+            } else {
+                runCatching { client.close() }
+            }
         }
+    }
+
+    private fun serve(client: Socket) = try {
+        handle(client)
+    } finally {
+        places.release()
     }
 
     private fun handle(client: Socket) {
@@ -163,6 +177,7 @@ class DavServer(
     private companion object {
         const val LOOPBACK = "127.0.0.1"
         const val BACKLOG = 32
+        const val MOST_AT_ONCE = 32
         const val CHUNK = 256 * 1024
         const val READ_TIMEOUT_MS = 60_000
         const val READING = "OPTIONS, PROPFIND, GET, HEAD"
