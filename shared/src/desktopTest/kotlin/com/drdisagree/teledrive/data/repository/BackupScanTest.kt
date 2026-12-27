@@ -1,5 +1,6 @@
 package com.drdisagree.teledrive.data.repository
 
+import com.drdisagree.teledrive.core.common.AppError
 import com.drdisagree.teledrive.core.common.AppResult
 import com.drdisagree.teledrive.core.dispatchers.DispatcherProvider
 import com.drdisagree.teledrive.core.files.AppStoragePaths
@@ -12,11 +13,13 @@ import com.drdisagree.teledrive.core.telegram.TelegramClient
 import com.drdisagree.teledrive.core.telegram.TelegramLimits
 import com.drdisagree.teledrive.core.crypto.SecureFileDeleter
 import com.drdisagree.teledrive.core.crypto.StreamCrypto
+import com.drdisagree.teledrive.core.transfer.BackupIssueNotifier
 import com.drdisagree.teledrive.core.transfer.CountingBackupSessionTracker
 import com.drdisagree.teledrive.core.transfer.MissingSourceCleaner
 import com.drdisagree.teledrive.core.transfer.PartUploader
 import com.drdisagree.teledrive.core.transfer.TransferScheduler
 import com.drdisagree.teledrive.data.local.entity.BackupRecordEntity
+import com.drdisagree.teledrive.data.local.entity.BackupSessionEntity
 import com.drdisagree.teledrive.data.local.entity.FileEntity
 import com.drdisagree.teledrive.data.remote.telegram.ManifestCodec
 import com.drdisagree.teledrive.domain.model.BackupSessionStatus
@@ -39,9 +42,12 @@ import com.drdisagree.teledrive.testing.testDriveKeys
 import com.drdisagree.teledrive.testing.unused
 import java.io.File
 import java.nio.file.Files
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -59,6 +65,7 @@ class BackupScanTest {
     private val media = File(root, "WhatsApp/Media").apply { mkdirs() }
     private val downloads = File(media, "TeleDrive")
     private var kicks = 0
+    private val reported = mutableSetOf<Long>()
 
     @After
     fun tearDown() {
@@ -96,7 +103,7 @@ class BackupScanTest {
         File(media, "Images/a.jpg").writeText("a")
 
         val repository = backups(exclude = null)
-        val sessionId = (repository.startBackup(BackupTrigger.MANUAL) as AppResult.Success).value!!
+        val sessionId = (repository.startBackup(BackupTrigger.MANUAL) as AppResult.Success).value.single()
         assertTrue(database.folderDao().allFolders(TEST_CHAT).isNotEmpty())
 
         repository.cancelBackup(sessionId)
@@ -120,6 +127,158 @@ class BackupScanTest {
     }
 
     @Test
+    fun `each drive gets its own session with its own counts`() = runBlocking {
+        val sessions = startOnBothDrives()
+
+        assertEquals(1, sessions.getValue(TEST_CHAT).totalFiles)
+        assertEquals(2, sessions.getValue(OTHER_CHAT).totalFiles)
+    }
+
+    @Test
+    fun `canceling one drive's backup leaves the other drive's queue alone`() = runBlocking {
+        val sessions = startOnBothDrives()
+
+        bothDrives().cancelBackup(sessions.getValue(OTHER_CHAT).id)
+
+        assertEquals(listOf(TEST_CHAT), database.backupDao().activeSessions().map { it.chatId })
+        assertEquals(listOf(TransferState.QUEUED), statesOf(sessions.getValue(TEST_CHAT).id))
+    }
+
+    @Test
+    fun `pausing and resuming one drive's backup leaves the other drive running`() = runBlocking {
+        val sessions = startOnBothDrives()
+        val paused = sessions.getValue(OTHER_CHAT).id
+
+        bothDrives().pauseBackup(paused)
+        bothDrives().refreshActiveSessions()
+
+        assertEquals(BackupSessionStatus.PAUSED, database.backupDao().sessionById(paused)!!.status)
+        assertEquals(
+            BackupSessionStatus.RUNNING,
+            database.backupDao().sessionById(sessions.getValue(TEST_CHAT).id)!!.status
+        )
+        assertEquals(listOf(TransferState.QUEUED), statesOf(sessions.getValue(TEST_CHAT).id))
+
+        bothDrives().resumeBackup(paused)
+
+        assertEquals(listOf(TransferState.QUEUED, TransferState.QUEUED), statesOf(paused))
+    }
+
+    @Test
+    fun `a drive still backing up does not block a scan of another drive`() = runBlocking {
+        File(media, "a.jpg").writeText("a")
+        val first = (backups(exclude = null).startBackup(BackupTrigger.MANUAL) as AppResult.Success)
+            .value.single()
+
+        File(media, "later.jpg").writeText("later")
+        val second = startOnBothDrives().getValue(OTHER_CHAT).id
+
+        assertEquals(1, statesOf(first).size)
+        assertEquals(2, statesOf(second).size)
+        assertTrue(bothDrives().startBackup(BackupTrigger.MANUAL) is AppResult.Failure)
+    }
+
+    @Test
+    fun `an automatic backup reports only the drive whose folder cannot be read`() = runBlocking {
+        File(media, "a.jpg").writeText("a")
+        val unreadable = File(root, "not-a-folder").apply { writeText("x") }
+        val repository = backups(exclude = null, otherFolders = mapOf(OTHER_CHAT to unreadable))
+
+        repository.startBackup(BackupTrigger.SCHEDULED)
+
+        assertEquals(setOf(OTHER_CHAT), reported)
+
+        unreadable.delete()
+        unreadable.mkdirs()
+        repository.startBackup(BackupTrigger.SCHEDULED)
+
+        assertTrue(reported.isEmpty())
+    }
+
+    @Test
+    fun `a manual backup leaves an unreadable folder to the in-app message`() = runBlocking {
+        val unreadable = File(root, "not-a-folder").apply { writeText("x") }
+
+        val result = backups(exclude = null, otherFolders = mapOf(OTHER_CHAT to unreadable))
+            .startBackup(BackupTrigger.MANUAL)
+
+        assertEquals(AppResult.Failure(AppError.BackupFoldersUnreadable), result)
+        assertTrue(reported.isEmpty())
+    }
+
+    @Test
+    fun `canceling while files are still being queued stops the rest`() = runBlocking {
+        val total = createManyFiles()
+        val repository = backupsInterruptedAt(total) { cancelBackup(it) }
+
+        val result = repository.startBackup(BackupTrigger.MANUAL)
+
+        assertEquals(AppResult.Success(emptyList<String>()), result)
+        assertTrue(database.backupDao().activeSessions().isEmpty())
+        assertTrue(database.transferDao().nextQueued(total).isEmpty())
+        assertEquals(0, database.fileDao().fileCount(TEST_CHAT))
+        assertTrue(database.folderDao().allFolders(TEST_CHAT).isEmpty())
+    }
+
+    @Test
+    fun `pausing while files are still being queued pauses the rest`() = runBlocking {
+        val total = createManyFiles()
+        val repository = backupsInterruptedAt(total) { pauseBackup(it) }
+
+        val sessionId = (repository.startBackup(BackupTrigger.MANUAL) as AppResult.Success).value.single()
+
+        assertEquals(BackupSessionStatus.PAUSED, database.backupDao().sessionById(sessionId)!!.status)
+        assertEquals(List(total) { TransferState.PAUSED }, statesOf(sessionId))
+    }
+
+    private fun createManyFiles(): Int {
+        val images = File(media, "Images").apply { mkdirs() }
+        repeat(MORE_THAN_ONE_BATCH) { File(images, "$it.jpg").writeText("$it") }
+
+        return MORE_THAN_ONE_BATCH
+    }
+
+    private fun backupsInterruptedAt(
+        fileNumber: Int,
+        action: suspend BackupRepositoryImpl.(String) -> Unit
+    ): BackupRepositoryImpl {
+        lateinit var repository: BackupRepositoryImpl
+        var registered = 0
+
+        repository = backups(
+            exclude = null,
+            onRegister = {
+                if (++registered == fileNumber) {
+                    val sessionId = runBlocking { database.backupDao().activeSessions().single().id }
+
+                    CoroutineScope(Dispatchers.IO).launch(start = CoroutineStart.UNDISPATCHED) {
+                        repository.action(sessionId)
+                    }
+                }
+            }
+        )
+
+        return repository
+    }
+
+    private fun bothDrives() =
+        backups(exclude = null, otherFolders = mapOf(OTHER_CHAT to File(root, "DCIM/Camera")))
+
+    private suspend fun startOnBothDrives(): Map<Long?, BackupSessionEntity> {
+        val photos = File(root, "DCIM/Camera").apply { mkdirs() }
+        File(photos, "p.jpg").writeText("p")
+        File(photos, "q.jpg").writeText("q")
+        File(media, "a.jpg").writeText("a")
+
+        bothDrives().startBackup(BackupTrigger.MANUAL)
+
+        return database.backupDao().activeSessions().associateBy { it.chatId }
+    }
+
+    private suspend fun statesOf(sessionId: String): List<TransferState> =
+        database.transferDao().bySession(sessionId).map { it.state }
+
+    @Test
     fun `a drive's exclusions do not apply to another drive's folders`() = runBlocking {
         val photos = File(root, "DCIM/Camera").apply { mkdirs() }
         val photo = File(photos, "p.jpg").apply { writeText("p") }
@@ -135,7 +294,8 @@ class BackupScanTest {
         val private = File(media, "Private").apply { mkdirs() }
         File(private, "b.jpg").writeText("b")
         File(media, "a.jpg").writeText("a")
-        val sessionId = (backups(exclude = null).startBackup(BackupTrigger.MANUAL) as AppResult.Success).value!!
+        val sessionId = (backups(exclude = null).startBackup(BackupTrigger.MANUAL) as AppResult.Success)
+            .value.single()
 
         ExclusionRepositoryImpl(
             database.exclusionDao(),
@@ -153,7 +313,8 @@ class BackupScanTest {
     fun `a queued backup whose file was deleted is removed with its transfer`() = runBlocking {
         val gone = File(media, "gone.jpg").apply { writeText("g") }
         File(media, "kept.jpg").writeText("k")
-        val sessionId = (backups(exclude = null).startBackup(BackupTrigger.MANUAL) as AppResult.Success).value!!
+        val sessionId = (backups(exclude = null).startBackup(BackupTrigger.MANUAL) as AppResult.Success)
+            .value.single()
         val goneId = database.fileDao().byLocalPath(gone.absolutePath, TEST_CHAT)!!.id
         gone.delete()
 
@@ -167,25 +328,11 @@ class BackupScanTest {
     }
 
     @Test
-    fun `a file on a folder that is no longer there is kept`() = runBlocking {
-        val drive = File(media, "USB").apply { mkdirs() }
-        val photo = File(drive, "p.jpg").apply { writeText("p") }
-        backups(exclude = null).startBackup(BackupTrigger.MANUAL)
-        val fileId = database.fileDao().byLocalPath(photo.absolutePath, TEST_CHAT)!!.id
-        drive.deleteRecursively()
-
-        transfers().enqueuePendingUploads()
-
-        assertNotNull(database.fileDao().byId(fileId))
-    }
-
-    @Test
-    fun `a pending file in a folder that is gone is reported and kept`() = runBlocking {
-        val drive = File(media, "USB").apply { mkdirs() }
-        val photo = File(drive, "p.jpg").apply { writeText("p") }
+    fun `a pending file on a disconnected drive is reported and kept`() = runBlocking {
+        val photo = File(media, "p.jpg").apply { writeText("p") }
         backups(exclude = null).startBackup(BackupTrigger.MANUAL)
         val fileId = localOnly(photo)
-        drive.deleteRecursively()
+        database.fileDao().setLocalPath(fileId, DISCONNECTED)
 
         val result = (transfers().enqueuePendingUploads() as AppResult.Success).value
 
@@ -193,9 +340,62 @@ class BackupScanTest {
         assertNotNull(database.fileDao().byId(fileId))
         assertEquals(1, transfers().unavailablePendingCount(TEST_CHAT))
 
-        drive.mkdirs()
-        photo.writeText("p")
+        database.fileDao().setLocalPath(fileId, photo.absolutePath)
         assertEquals(0, transfers().unavailablePendingCount(TEST_CHAT))
+    }
+
+    @Test
+    fun `an unsent file whose folder was deleted is removed`() = runBlocking {
+        val folder = File(media, "Trip").apply { mkdirs() }
+        val photo = File(folder, "p.jpg").apply { writeText("p") }
+        backups(exclude = null).startBackup(BackupTrigger.MANUAL)
+        val fileId = localOnly(photo)
+        folder.deleteRecursively()
+
+        assertEquals(1, transfers().removeMissingFiles(TEST_CHAT))
+        assertNull(database.fileDao().byId(fileId))
+    }
+
+    @Test
+    fun `only unsent files with no copy left are removed`() = runBlocking {
+        val lost = File(media, "lost.jpg").apply { writeText("lost") }
+        val kept = File(media, "kept.jpg").apply { writeText("kept") }
+        val offline = File(media, "o.jpg").apply { writeText("offline") }
+        backups(exclude = null).startBackup(BackupTrigger.MANUAL)
+
+        val files = database.fileDao()
+        val lostId = localOnly(lost)
+        val keptId = localOnly(kept)
+        val offlineId = localOnly(offline)
+        files.setLocalPath(lostId, null)
+        files.setLocalPath(offlineId, DISCONNECTED)
+
+        val lostRow = files.byId(lostId)!!
+        files.upsert(lostRow.copy(id = "sent", messageId = 40, remoteFileId = "remote"))
+        files.upsert(lostRow.copy(id = "part", chatId = null, backupState = BackupState.BACKED_UP))
+        files.upsert(lostRow.copy(id = "other", chatId = TEST_CHAT + 1))
+        files.upsert(lostRow.copy(id = "trashed", trashedAt = 1))
+
+        assertEquals(1, transfers().removeMissingFiles(TEST_CHAT))
+        assertNull(files.byId(lostId))
+
+        listOf(keptId, offlineId, "sent", "part", "other", "trashed").forEach { id ->
+            assertNotNull(id, files.byId(id))
+        }
+
+        assertEquals(0, transfers().removeMissingFiles(TEST_CHAT))
+        assertEquals(0, transfers().removeMissingFiles(null))
+    }
+
+    @Test
+    fun `backing up pending files also drops the ones with no copy left`() = runBlocking {
+        val lost = File(media, "lost.jpg").apply { writeText("lost") }
+        backups(exclude = null).startBackup(BackupTrigger.MANUAL)
+        database.fileDao().setLocalPath(localOnly(lost), null)
+
+        val result = (transfers().enqueuePendingUploads() as AppResult.Success).value
+
+        assertEquals(PendingUploads(queued = 0, removed = 1), result)
     }
 
     @Test
@@ -314,7 +514,7 @@ class BackupScanTest {
         markBackedUp(old.id, path)
 
         assertEquals(
-            AppResult.Success(null),
+            AppResult.Success(emptyList<String>()),
             backups(exclude = null).startBackup(BackupTrigger.MANUAL)
         )
         assertEquals(old.id, database.fileDao().byLocalPath(path.absolutePath, TEST_CHAT)!!.id)
@@ -333,7 +533,7 @@ class BackupScanTest {
         path.setLastModified(path.lastModified() + 60_000)
 
         assertEquals(
-            AppResult.Success(null),
+            AppResult.Success(emptyList<String>()),
             backups(exclude = null).startBackup(BackupTrigger.MANUAL)
         )
 
@@ -441,7 +641,7 @@ class BackupScanTest {
     )
 
     private suspend fun markBackedUp(fileId: String, source: File) {
-        database.backupDao().activeSession()?.let {
+        database.backupDao().activeSessions().forEach {
             database.backupDao().setSessionStatus(it.id, BackupSessionStatus.COMPLETED, 1)
         }
 
@@ -520,7 +720,8 @@ class BackupScanTest {
             backupSessionTracker = CountingBackupSessionTracker(
                 database.transferDao(),
                 database.backupDao()
-            )
+            ),
+            storagePaths = paths
         )
     )
 
@@ -534,7 +735,8 @@ class BackupScanTest {
         capturedAt: Long? = null,
         replacing: Boolean = false,
         otherFolders: Map<Long, File> = emptyMap(),
-        pausedChat: Long? = null
+        pausedChat: Long? = null,
+        onRegister: () -> Unit = {}
     ) = BackupRepositoryImpl(
         backupDao = database.backupDao(),
         fileDao = database.fileDao(),
@@ -553,8 +755,10 @@ class BackupScanTest {
         settingsRepository = harness.settings,
         decideBackupAction = DecideBackupActionUseCase(EvaluateExclusionsUseCase()),
         mediaMetadataExtractor = object : MediaMetadataExtractor {
-            override fun extract(file: File, mimeType: String) =
-                MediaInfo(null, null, null, capturedAt)
+            override fun extract(file: File, mimeType: String): MediaInfo {
+                onRegister()
+                return MediaInfo(null, null, null, capturedAt)
+            }
         },
         folderPathResolver = harness.folderPaths,
         fileRepository = object : FileRepository by unused() {
@@ -590,6 +794,15 @@ class BackupScanTest {
         ),
         downloadWriter = object : DownloadWriter by unused() {
             override fun downloadRoot() = downloads
+        },
+        issueNotifier = object : BackupIssueNotifier {
+            override suspend fun foldersUnreadable(chatId: Long) {
+                reported += chatId
+            }
+
+            override fun foldersReadable(chatId: Long) {
+                reported -= chatId
+            }
         }
     )
 
@@ -609,5 +822,7 @@ class BackupScanTest {
 
     private companion object {
         const val OTHER_CHAT = 88L
+        const val MORE_THAN_ONE_BATCH = 501
+        const val DISCONNECTED = "/no-such-mount/USB/p.jpg"
     }
 }

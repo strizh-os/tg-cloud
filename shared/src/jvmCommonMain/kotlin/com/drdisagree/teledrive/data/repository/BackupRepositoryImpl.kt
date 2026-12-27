@@ -11,6 +11,7 @@ import com.drdisagree.teledrive.core.files.Hashing
 import com.drdisagree.teledrive.core.files.MimeTypes
 import com.drdisagree.teledrive.core.media.CaptureTime
 import com.drdisagree.teledrive.core.media.MediaMetadataExtractor
+import com.drdisagree.teledrive.core.transfer.BackupIssueNotifier
 import com.drdisagree.teledrive.core.transfer.BackupSessionTracker
 import com.drdisagree.teledrive.data.local.dao.BackupDao
 import com.drdisagree.teledrive.data.local.dao.FileDao
@@ -25,6 +26,7 @@ import com.drdisagree.teledrive.domain.model.BackupSession
 import com.drdisagree.teledrive.domain.model.BackupSessionStatus
 import com.drdisagree.teledrive.domain.model.BackupState
 import com.drdisagree.teledrive.domain.model.BackupTrigger
+import com.drdisagree.teledrive.domain.model.DriveChannel
 import com.drdisagree.teledrive.domain.model.ExclusionType
 import com.drdisagree.teledrive.domain.model.FileCategory
 import com.drdisagree.teledrive.domain.model.TransferState
@@ -63,28 +65,30 @@ class BackupRepositoryImpl(
     private val storagePaths: AppStoragePaths,
     private val dispatchers: DispatcherProvider,
     private val emptyBackupFolders: EmptyBackupFolders,
-    private val downloadWriter: DownloadWriter
+    private val downloadWriter: DownloadWriter,
+    private val issueNotifier: BackupIssueNotifier
 ) : BackupRepository {
 
     private val scanLock = Mutex()
+    private val queueLock = Mutex()
 
-    override fun observeActiveSession(): Flow<BackupSession?> =
-        backupDao.observeActiveSession().map { it?.toDomain() }
+    @Volatile
+    private var queueingSessionId: String? = null
+
+    override fun observeActiveSessions(): Flow<List<BackupSession>> =
+        backupDao.observeActiveSessions().map { sessions -> sessions.map { it.toDomain() } }
 
     override fun observeLastBackupAt(chatId: Long?): Flow<Long?> = backupDao.observeLastBackupAt(chatId)
 
-    override suspend fun startBackup(trigger: BackupTrigger): AppResult<String?> =
+    override suspend fun startBackup(trigger: BackupTrigger): AppResult<List<String>> =
         withContext(dispatchers.io) { scanLock.withLock { runBackup(trigger) } }
 
-    private suspend fun runBackup(trigger: BackupTrigger): AppResult<String?> {
-        if (backupDao.activeSession() != null) {
-            return AppResult.Failure(AppError.BackupAlreadyRunning)
-        }
-
+    private suspend fun runBackup(trigger: BackupTrigger): AppResult<List<String>> {
         val prefs = settingsRepository.preferences.first()
-        val channels = channelRepository.observeChannels().first()
+        val selected = channelRepository.observeChannels().first()
             .filter { it.backingUpFolders.isNotEmpty() }
-        if (channels.isEmpty()) {
+
+        if (selected.isEmpty()) {
             return AppResult.Failure(
                 AppError.UnsupportedOperation(
                     "No backup folders selected. Pick folders in Settings, " +
@@ -93,13 +97,17 @@ class BackupRepositoryImpl(
             )
         }
 
+        val busy = backupDao.activeSessions().mapTo(HashSet()) { it.chatId }
+        val channels = selected.filter { it.chatId !in busy }
+        if (channels.isEmpty()) return AppResult.Failure(AppError.BackupAlreadyRunning)
+
         backupDao.deleteOrphanedRecords()
         val exclusionsByChat = channels.associate { it.chatId to exclusionRepository.getEnabled(it.chatId) }
         val maxSizeBytes = prefs.backupMaxFileSizeMb.toLong() * 1024 * 1024
 
         val candidates = mutableListOf<Pair<File, Long>>()
         val replacingCandidates = mutableSetOf<Pair<File, Long>>()
-        var unreadable = 0
+        val unreadable = mutableSetOf<Long>()
         val downloads = downloadWriter.downloadRoot()?.let(::pathOf)
 
         for (channel in channels) {
@@ -110,7 +118,7 @@ class BackupRepositoryImpl(
                 val root = File(folderPath)
                 if (!root.exists() || root.isWithin(downloads)) continue
                 if (root.listFiles() == null) {
-                    unreadable++
+                    unreadable.add(channel.chatId)
                     SafeLog.w(TAG, "Backup folder cannot be read: $folderPath")
                     continue
                 }
@@ -130,12 +138,14 @@ class BackupRepositoryImpl(
             }
         }
 
-        if (candidates.isEmpty() && (unreadable > 0 || storageUnreadable())) {
+        if (candidates.isEmpty() && storageUnreadable()) channels.mapTo(unreadable) { it.chatId }
+        reportReadability(trigger, channels, unreadable)
+
+        if (candidates.isEmpty() && unreadable.isNotEmpty()) {
             return AppResult.Failure(AppError.BackupFoldersUnreadable)
         }
 
-        var totalBytes = 0L
-        var skipped = 0
+        val skipped = mutableMapOf<Long, Int>()
         val reasons = mutableMapOf<BackupDecision, Int>()
         val toBackup = mutableListOf<Pair<File, Long>>()
         val replacedVersions = mutableMapOf<Pair<File, Long>, String>()
@@ -146,7 +156,7 @@ class BackupRepositoryImpl(
                         reviveTrashedUpload(candidate, chatId) ||
                         adoptUploadedCopy(candidate, chatId))
             ) {
-                skipped++
+                skipped[chatId] = (skipped[chatId] ?: 0) + 1
                 continue
             }
 
@@ -182,12 +192,11 @@ class BackupRepositoryImpl(
 
             if (decision == BackupDecision.BACKUP) {
                 toBackup.add(entry)
-                totalBytes += candidate.length()
                 if (entry in replacingCandidates) {
                     record?.fileId?.let { replacedVersions[entry] = it }
                 }
             } else {
-                skipped++
+                skipped[chatId] = (skipped[chatId] ?: 0) + 1
                 reasons[decision] = (reasons[decision] ?: 0) + 1
             }
         }
@@ -195,40 +204,108 @@ class BackupRepositoryImpl(
         if (toBackup.isEmpty()) {
             SafeLog.d(
                 TAG,
-                "Backup scan: nothing to do, $skipped of ${candidates.size} skipped, " +
+                "Backup scan: nothing to do, ${skipped.values.sum()} of ${candidates.size} skipped, " +
                         "reasons=$reasons"
             )
-            return AppResult.Success(null)
+            return AppResult.Success(emptyList())
         }
 
+        val sessionIds = toBackup.groupBy { (_, chatId) -> chatId }
+            .mapNotNull { (chatId, entries) ->
+                startSession(trigger, chatId, entries, skipped[chatId] ?: 0, replacedVersions)
+            }
+
+        return AppResult.Success(sessionIds)
+    }
+
+    private suspend fun reportReadability(
+        trigger: BackupTrigger,
+        channels: List<DriveChannel>,
+        unreadable: Set<Long>
+    ) {
+        for (channel in channels) {
+            if (channel.chatId !in unreadable) {
+                issueNotifier.foldersReadable(channel.chatId)
+            } else if (trigger == BackupTrigger.SCHEDULED) {
+                issueNotifier.foldersUnreadable(channel.chatId)
+            }
+        }
+    }
+
+    private suspend fun startSession(
+        trigger: BackupTrigger,
+        chatId: Long,
+        entries: List<Pair<File, Long>>,
+        skippedFiles: Int,
+        replacedVersions: Map<Pair<File, Long>, String>
+    ): String? {
         val session = BackupSessionEntity(
             id = UUID.randomUUID().toString(),
             trigger = trigger,
             status = BackupSessionStatus.RUNNING,
-            totalFiles = toBackup.size,
-            skippedFiles = skipped,
-            totalBytes = totalBytes,
-            startedAt = System.currentTimeMillis()
+            totalFiles = entries.size,
+            skippedFiles = skippedFiles,
+            totalBytes = entries.sumOf { (source, _) -> source.length() },
+            startedAt = System.currentTimeMillis(),
+            chatId = chatId
         )
+
+        queueingSessionId = session.id
         backupDao.upsertSession(session)
 
-        for (batch in toBackup.chunked(ENQUEUE_BATCH)) {
+        for (batch in entries.chunked(ENQUEUE_BATCH)) {
             val fileIds = batch.mapNotNull { entry ->
-                val (source, chatId) = entry
+                val source = entry.first
                 if (!source.isFile || source.length() <= 0) return@mapNotNull null
-                replacedVersions[entry]?.let { trashReplacedVersion(it, source) }
-                registerFile(source, backupFolderIdFor(source, chatId), chatId)
+
+                registerUnlessCancelled(session.id, source, chatId, replacedVersions[entry])
             }
 
-            transferRepository.enqueueBackupBatch(fileIds, session.id)
+            if (!queueUnlessCancelled(session, fileIds)) return null
         }
 
+        queueingSessionId = null
         backupSessionTracker.refresh(session.id)
-        if (backupDao.sessionById(session.id)?.status == BackupSessionStatus.CANCELLED) {
-            return AppResult.Success(null)
+
+        return session.id.takeIf {
+            backupDao.sessionById(it)?.status != BackupSessionStatus.CANCELLED
+        }
+    }
+
+    private suspend fun registerUnlessCancelled(
+        sessionId: String,
+        source: File,
+        chatId: Long,
+        replacedVersion: String?
+    ): String? = queueLock.withLock {
+        if (queueingSessionId != sessionId) return@withLock null
+
+        replacedVersion?.let { trashReplacedVersion(it, source) }
+        registerFile(source, backupFolderIdFor(source, chatId), chatId)
+    }
+
+    private suspend fun queueUnlessCancelled(
+        session: BackupSessionEntity,
+        fileIds: List<String>
+    ): Boolean = queueLock.withLock {
+        if (queueingSessionId != session.id) {
+            discardUnqueued(fileIds, session.startedAt)
+            return@withLock false
         }
 
-        return AppResult.Success(session.id)
+        transferRepository.enqueueBackupBatch(fileIds, session.id)
+
+        if (backupDao.sessionById(session.id)?.status == BackupSessionStatus.PAUSED) {
+            pauseTransfers(session.id)
+        }
+
+        true
+    }
+
+    private suspend fun discardUnqueued(fileIds: List<String>, addedSince: Long) {
+        val folderIds = fileDao.byIds(fileIds).mapNotNullTo(HashSet()) { it.folderId }
+        fileDao.deleteUnqueued(fileIds, addedSince)
+        emptyBackupFolders.remove(folderIds, createdSince = addedSince)
     }
 
     private suspend fun trashReplacedVersion(fileId: String, source: File) {
@@ -396,19 +473,28 @@ class BackupRepositoryImpl(
         return entity.id
     }
 
-    override suspend fun pauseBackup(sessionId: String) {
-        setTransfers(sessionId, from = TransferState.QUEUED, to = TransferState.PAUSED)
-        setTransfers(sessionId, from = TransferState.RUNNING, to = TransferState.PAUSED)
+    override suspend fun pauseBackup(sessionId: String) = queueLock.withLock {
+        pauseTransfers(sessionId)
         backupDao.setSessionStatus(sessionId, BackupSessionStatus.PAUSED, null)
     }
 
+    private suspend fun pauseTransfers(sessionId: String) {
+        setTransfers(sessionId, from = TransferState.QUEUED, to = TransferState.PAUSED)
+        setTransfers(sessionId, from = TransferState.RUNNING, to = TransferState.PAUSED)
+    }
+
     override suspend fun resumeBackup(sessionId: String) {
-        setTransfers(sessionId, from = TransferState.PAUSED, to = TransferState.QUEUED)
-        backupDao.setSessionStatus(sessionId, BackupSessionStatus.RUNNING, null)
+        queueLock.withLock {
+            setTransfers(sessionId, from = TransferState.PAUSED, to = TransferState.QUEUED)
+            backupDao.setSessionStatus(sessionId, BackupSessionStatus.RUNNING, null)
+        }
+
         transferRepository.recoverOrphanedTransfers()
     }
 
-    override suspend fun cancelBackup(sessionId: String) {
+    override suspend fun cancelBackup(sessionId: String) = queueLock.withLock {
+        if (queueingSessionId == sessionId) queueingSessionId = null
+
         for (transfer in transferDao.bySession(sessionId)) {
             if (!transfer.state.isTerminal) {
                 cancelTransfer(transfer)
@@ -423,12 +509,24 @@ class BackupRepositoryImpl(
         )
     }
 
-    override suspend fun syncActiveSessionWithSelection() {
-        val session = backupDao.activeSession() ?: return
+    override suspend fun syncActiveSessionsWithSelection() {
+        val sessions = backupDao.activeSessions()
+        if (sessions.isEmpty()) return
+
         val activeChatId = settingsRepository.preferences.first().storageChatId
         val foldersByChat = channelRepository.observeChannels().first()
             .associate { it.chatId to it.backingUpFolders }
 
+        for (session in sessions) {
+            queueLock.withLock { dropUnselected(session, foldersByChat, activeChatId) }
+        }
+    }
+
+    private suspend fun dropUnselected(
+        session: BackupSessionEntity,
+        foldersByChat: Map<Long, Set<String>>,
+        activeChatId: Long?
+    ) {
         var dropped = 0
         for (transfer in transferDao.bySession(session.id)) {
             if (transfer.state.isTerminal) continue
@@ -461,8 +559,8 @@ class BackupRepositoryImpl(
     private fun isInsideFolder(path: String, folder: String): Boolean =
         DriveFolderMapper.isInside(path, folder)
 
-    override suspend fun refreshActiveSession() {
-        backupDao.activeSession()?.let { backupSessionTracker.refresh(it.id) }
+    override suspend fun refreshActiveSessions() {
+        backupSessionTracker.refreshActive()
     }
 
     private suspend fun setTransfers(sessionId: String, from: TransferState, to: TransferState) {
