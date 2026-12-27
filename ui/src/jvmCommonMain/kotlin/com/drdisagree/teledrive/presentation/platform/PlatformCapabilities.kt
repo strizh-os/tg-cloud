@@ -13,6 +13,9 @@ interface PlatformCapabilities {
 
     val detectsMeteredNetworks: Boolean
 
+    /** Whether a file manager on this computer can list the drive. */
+    val showsDriveInFileManager: Boolean get() = false
+
     val supportsBackgroundPlayback: Boolean
 
     val supportsStartWithComputer: Boolean

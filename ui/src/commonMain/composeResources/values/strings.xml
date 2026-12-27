@@ -1183,4 +1183,7 @@
     <string name="about_update_install">Update and restart</string>
     <string name="about_update_on_exit">If you choose Later, it installs when you close the app.</string>
     <string name="about_update_downloading">Downloading the update…</string>
+    <string name="settings_group_file_manager">File manager</string>
+    <string name="settings_file_manager">Show the drive in RustyFiles</string>
+    <string name="settings_file_manager_summary">Cloud folders appear in its sidebar through the hyperdrive add-on, for viewing and downloading. TG-Cloud keeps running after its window is closed.</string>
 </resources>

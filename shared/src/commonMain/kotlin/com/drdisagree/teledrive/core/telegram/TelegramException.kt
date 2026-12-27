@@ -9,6 +9,8 @@ class TelegramException(
 
     val isRateLimit: Boolean get() = code == 429
 
+    val isOutsideCache: Boolean get() = message.contains("not inside the cache", ignoreCase = true)
+
     val isChannelLimit: Boolean
         get() = message.contains("CHANNELS_TOO_MUCH", ignoreCase = true) ||
                 message.contains("too many chats", ignoreCase = true) ||

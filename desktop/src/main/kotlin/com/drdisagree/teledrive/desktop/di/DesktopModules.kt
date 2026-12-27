@@ -16,6 +16,7 @@ import com.drdisagree.teledrive.core.crypto.TdlibDatabaseKeyProviderImpl
 import com.drdisagree.teledrive.core.crypto.WrappedKeyRepository
 import com.drdisagree.teledrive.core.dispatchers.DefaultDispatcherProvider
 import com.drdisagree.teledrive.core.dispatchers.DispatcherProvider
+import com.drdisagree.teledrive.core.dav.DriveDavTree
 import com.drdisagree.teledrive.core.files.AppStoragePaths
 import com.drdisagree.teledrive.core.files.DownloadWriter
 import com.drdisagree.teledrive.core.files.FileImporter
@@ -106,6 +107,7 @@ import com.drdisagree.teledrive.desktop.network.DesktopNetworkMonitor
 import com.drdisagree.teledrive.desktop.permissions.DesktopPermissionChecker
 import com.drdisagree.teledrive.desktop.power.DesktopPowerMonitor
 import com.drdisagree.teledrive.desktop.publish.DesktopPublishScheduler
+import com.drdisagree.teledrive.desktop.share.DriveSharing
 import com.drdisagree.teledrive.desktop.startup.DesktopAutoStart
 import com.drdisagree.teledrive.desktop.transfer.DesktopBackupResumeScheduler
 import com.drdisagree.teledrive.desktop.transfer.DesktopDamagedUploadNotifier
@@ -194,6 +196,8 @@ val desktopModule = module {
     singleOf(::DesktopFolderWatcher)
     singleOf(::DesktopAutoStart)
     singleOf(::DesktopBackgroundPolicy)
+    singleOf(::DriveDavTree)
+    singleOf(::DriveSharing)
     singleOf(::DesktopLocalDataWiper) bind LocalDataWiper::class
     singleOf(::DesktopPublishScheduler) bind PublishScheduler::class
 

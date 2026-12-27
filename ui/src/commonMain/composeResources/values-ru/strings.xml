@@ -1227,4 +1227,7 @@
     <string name="about_update_install">Обновить и перезапустить</string>
     <string name="about_update_on_exit">Если нажать «Позже», обновление установится при закрытии программы.</string>
     <string name="about_update_downloading">Обновление скачивается…</string>
+    <string name="settings_group_file_manager">Файловый менеджер</string>
+    <string name="settings_file_manager">Показывать диск в RustyFiles</string>
+    <string name="settings_file_manager_summary">Папки облака появятся в боковой панели через дополнение hyperdrive: их можно смотреть и скачивать. TG-Cloud продолжит работать после закрытия окна.</string>
 </resources>

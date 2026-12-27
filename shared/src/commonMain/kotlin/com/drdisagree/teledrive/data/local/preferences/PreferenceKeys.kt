@@ -1,3 +1,4 @@
+// Modified for TG-Cloud, a fork of TeleDrive.
 package com.drdisagree.teledrive.data.local.preferences
 
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -86,4 +87,5 @@ object PreferenceKeys {
     val TRANSFER_RETRY_COUNT = intPreferencesKey("transfer_retry_count")
     val ALLOW_METERED_TRANSFERS = booleanPreferencesKey("allow_metered_transfers")
     val DEBUG_LOGGING = booleanPreferencesKey("debug_logging")
+    val SHOW_IN_FILE_MANAGER = booleanPreferencesKey("show_in_file_manager")
 }

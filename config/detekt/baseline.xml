@@ -24,6 +24,7 @@
     <ID>CyclomaticComplexMethod:ChannelSelectStep.kt:@OptIn(ExperimentalMaterial3ExpressiveApi::class) @Composable internal fun ChannelSelectStep</ID>
     <ID>CyclomaticComplexMethod:CollectionScreen.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable private fun CollectionFiles</ID>
     <ID>CyclomaticComplexMethod:CsvReader.kt:CsvReader$fun read: List&lt;SheetContent&gt;</ID>
+    <ID>CyclomaticComplexMethod:DavServer.kt:DavServer$private suspend fun send</ID>
     <ID>CyclomaticComplexMethod:DesktopMediaPlayer.kt:@OptIn(ExperimentalMaterial3ExpressiveApi::class) @Composable fun DesktopMediaPlayer</ID>
     <ID>CyclomaticComplexMethod:DesktopPreviewScreen.kt:@OptIn(ExperimentalMaterial3ExpressiveApi::class) @Composable fun DesktopPreviewScreen</ID>
     <ID>CyclomaticComplexMethod:DesktopTelegramClient.kt:DesktopTelegramClient$@OptIn(DelicateCoroutinesApi::class) override fun downloadDocument: Flow&lt;TelegramDownloadEvent&gt;</ID>
@@ -340,6 +341,11 @@
     <ID>MagicNumber:CrossDriveFolderTest.kt:CrossDriveFolderTest$20</ID>
     <ID>MagicNumber:CsvReader.kt:CsvReader$0xFE</ID>
     <ID>MagicNumber:CsvReader.kt:CsvReader$0xFF</ID>
+    <ID>MagicNumber:DavServerTest.kt:DavServerTest$1000</ID>
+    <ID>MagicNumber:DavServerTest.kt:DavServerTest$300_000</ID>
+    <ID>MagicNumber:DavServerTest.kt:DavServerTest$4</ID>
+    <ID>MagicNumber:DavServerTest.kt:DavServerTest$5000</ID>
+    <ID>MagicNumber:DavServerTest.kt:DavServerTest$5100</ID>
     <ID>MagicNumber:DayBucketTest.kt:DayBucketTest$12</ID>
     <ID>MagicNumber:DayBucketTest.kt:DayBucketTest$2026</ID>
     <ID>MagicNumber:DayBucketTest.kt:DayBucketTest$28</ID>
@@ -353,6 +359,7 @@
     <ID>MagicNumber:DesktopTelegramClient.kt:DesktopTelegramClient$1000L</ID>
     <ID>MagicNumber:DesktopTelegramClient.kt:DesktopTelegramClient$400</ID>
     <ID>MagicNumber:DesktopTelegramClient.kt:DesktopTelegramClient$500</ID>
+    <ID>MagicNumber:DriveDavTreeTest.kt:DriveDavTreeTest$100</ID>
     <ID>MagicNumber:DuplicateFolderMergeTest.kt:DuplicateFolderMergeTest$4_000</ID>
     <ID>MagicNumber:EncryptedUploadRoundTripTest.kt:EncryptedUploadRoundTripTest$10L</ID>
     <ID>MagicNumber:FastScroller.kt:50</ID>
@@ -655,6 +662,8 @@
     <ID>MagicNumber:VlcTracks.kt:3</ID>
     <ID>MagicNumber:VlcTracks.kt:6</ID>
     <ID>MatchingDeclarationName:DeleteConsentRequest.desktop.kt:DeleteConsentRequest</ID>
+    <ID>MaxLineLength:DriveDavTree.kt:DriveDavTree$*</ID>
+    <ID>MaxLineLength:RcloneAccountsTest.kt:RcloneAccountsTest$assertTrue(config.readText().startsWith("[Home]\ntype = webdav\ndescription = TG-Cloud drive\nurl = http://127.0.0.1:5000/\n"))</ID>
     <ID>NestedBlockDepth:PublishOutboxDrainer.kt:PublishOutboxDrainer$suspend fun drain: Boolean</ID>
     <ID>ReturnCount:AndroidFileImporter.kt:AndroidFileImporter$private fun import: ImportedFile?</ID>
     <ID>ReturnCount:AndroidThumbnailStore.kt:AndroidThumbnailStore$override suspend fun telegramThumbnailFile: File?</ID>
@@ -677,6 +686,7 @@
     <ID>ReturnCount:BackupRepositoryImpl.kt:BackupRepositoryImpl$private suspend fun reviveTrashedUpload: Boolean</ID>
     <ID>ReturnCount:BackupRepositoryImpl.kt:BackupRepositoryImpl$private suspend fun runBackup: AppResult&lt;String?&gt;</ID>
     <ID>ReturnCount:BufferedMediaByteSource.kt:BufferedMediaByteSource$override suspend fun read: ByteArray</ID>
+    <ID>ReturnCount:ByteRange.kt:internal fun parseByteRange: LongRange?</ID>
     <ID>ReturnCount:ByteSourceMediaDataSource.kt:ByteSourceMediaDataSource$override fun readAt: Int</ID>
     <ID>ReturnCount:CaptureTime.kt:CaptureTime$private fun parse: Long?</ID>
     <ID>ReturnCount:ChannelRepositoryImpl.kt:ChannelRepositoryImpl$override suspend fun backupFolders: Set&lt;String&gt;</ID>
@@ -684,6 +694,9 @@
     <ID>ReturnCount:ChannelRepositoryImpl.kt:ChannelRepositoryImpl$override suspend fun switchTo: AppResult&lt;Unit&gt;</ID>
     <ID>ReturnCount:CountingBackupSessionTracker.kt:CountingBackupSessionTracker$override suspend fun refresh</ID>
     <ID>ReturnCount:CsvReader.kt:CsvReader$private fun decode: String</ID>
+    <ID>ReturnCount:DavHttp.kt:DavHttp$fun readRequest: DavRequest?</ID>
+    <ID>ReturnCount:DavServer.kt:DavServer$private suspend fun find: DavNode?</ID>
+    <ID>ReturnCount:DavServer.kt:DavServer$private suspend fun send</ID>
     <ID>ReturnCount:DecideBackupActionUseCase.kt:DecideBackupActionUseCase$operator fun invoke: BackupDecision</ID>
     <ID>ReturnCount:DesktopFileRevealer.kt:DesktopFileRevealer$override fun reveal: Boolean</ID>
     <ID>ReturnCount:DesktopMaintenanceScheduler.kt:DesktopMaintenanceScheduler$private suspend fun checkForUpdate</ID>
@@ -703,6 +716,8 @@
     <ID>ReturnCount:DirectoryExpansion.kt:fun expandDirectory: List&lt;ImportSource&gt;?</ID>
     <ID>ReturnCount:DocumentTreePaths.kt:DocumentTreePaths$fun treeToFilePath: String?</ID>
     <ID>ReturnCount:DocumentTreePaths.kt:DocumentTreePaths$private fun removableVolumeRoot: String?</ID>
+    <ID>ReturnCount:DriveDavTree.kt:DriveDavTree$override suspend fun children: List&lt;DavNode&gt;</ID>
+    <ID>ReturnCount:DriveDavTree.kt:DriveDavTree$override suspend fun open: MediaByteSource?</ID>
     <ID>ReturnCount:DriveFolderMapper.kt:DriveFolderMapper$fun relativeFolder: String</ID>
     <ID>ReturnCount:EmbeddedPreview.kt:EmbeddedPreview$private fun epubCover: ByteArray?</ID>
     <ID>ReturnCount:EmbeddedPreview.kt:EmbeddedPreview$private fun readEntry: ByteArray?</ID>
@@ -743,7 +758,6 @@
     <ID>ReturnCount:KeyboardCollectionState.kt:KeyboardCollectionState$private fun acrossMove: Boolean</ID>
     <ID>ReturnCount:KeyboardCollectionState.kt:KeyboardCollectionState$private fun atVerticalEdge: Boolean</ID>
     <ID>ReturnCount:LinuxMeteredProbe.kt:LinuxMeteredProbe$override fun isMetered: Boolean?</ID>
-    <ID>ReturnCount:LocalStreamServer.kt:LocalStreamServer$private fun parseRange: LongRange?</ID>
     <ID>ReturnCount:LocalStreamServer.kt:LocalStreamServer$private fun readLine: String?</ID>
     <ID>ReturnCount:LocalStreamServer.kt:LocalStreamServer$private fun readRequest: StreamRequest?</ID>
     <ID>ReturnCount:LocalStreamServer.kt:LocalStreamServer$private fun respond</ID>
@@ -812,7 +826,6 @@
     <ID>ReturnCount:TrashRepositoryImpl.kt:TrashRepositoryImpl$override suspend fun deleteFilesPermanently: AppResult&lt;Unit&gt;</ID>
     <ID>ReturnCount:TrashRepositoryImpl.kt:TrashRepositoryImpl$private suspend fun restoreAncestors</ID>
     <ID>ReturnCount:UpdateCheckWorker.kt:UpdateCheckWorker$override suspend fun doWork: Result</ID>
-    <ID>ReturnCount:UpdateChecker.kt:UpdateChecker$private fun isNewer: Boolean</ID>
     <ID>ReturnCount:UploadVerifier.kt:UploadVerifier$private suspend fun checkPiece: UploadCheck</ID>
     <ID>ReturnCount:VlcFrameGrabber.kt:VlcFrameGrabber$fun grab: BufferedImage?</ID>
     <ID>ReturnCount:VlcFrameGrabber.kt:VlcFrameGrabber$private fun grabAt: BufferedImage?</ID>
@@ -834,6 +847,10 @@
     <ID>StringShouldBeRawString:MarkdownTextTest.kt:MarkdownTextTest$"# Title\n\n- first item\n\n" + "| Name | Size |\n|---|---|\n| a.txt | 12 KB |\n\n" + "[Site](https://example.com)"</ID>
     <ID>StringShouldBeRawString:OwnWritesTest.kt:OwnWritesTest$"td1:{\"n\":\"a.jpg\"}"</ID>
     <ID>StringShouldBeRawString:OwnWritesTest.kt:OwnWritesTest$"td1:{\"n\":\"b.jpg\"}"</ID>
+    <ID>StringShouldBeRawString:RcloneAccountsTest.kt:RcloneAccountsTest$"# Encrypted rclone configuration File\n\nRCLONE_ENCRYPT_V0:\nabc"</ID>
+    <ID>StringShouldBeRawString:RcloneAccountsTest.kt:RcloneAccountsTest$"[Home]\ntype = webdav\ndescription = TG-Cloud drive\nurl = http://127.0.0.1:5000/\n"</ID>
+    <ID>StringShouldBeRawString:RcloneAccountsTest.kt:RcloneAccountsTest$"[a]\r\ntype = drive\r\ntoken = {\"x\":1}\r\n\r\n[b]\r\ntype = s3\r\n"</ID>
+    <ID>StringShouldBeRawString:RcloneAccountsTest.kt:RcloneAccountsTest$"\n[c]\ntype = ftp\n"</ID>
     <ID>StringShouldBeRawString:TestPdf.kt:TestPdf$"${index + 1} 0 obj\n$body\nendobj\n"</ID>
     <ID>StringShouldBeRawString:TestPdf.kt:TestPdf$"trailer\n&lt;&lt; /Size ${objects.size + 1} /Root 1 0 R &gt;&gt;\nstartxref\n$xref\n%%EOF\n"</ID>
     <ID>StringShouldBeRawString:TestPdf.kt:TestPdf$"xref\n0 ${objects.size + 1}\n0000000000 65535 f \n"</ID>
@@ -863,6 +880,7 @@
     <ID>TooManyFunctions:ChannelRepository.kt:ChannelRepository</ID>
     <ID>TooManyFunctions:ChannelRepositoryImpl.kt:ChannelRepositoryImpl : ChannelRepository</ID>
     <ID>TooManyFunctions:CrossDriveFolderTest.kt:CrossDriveFolderTest</ID>
+    <ID>TooManyFunctions:DavServerTest.kt:DavServerTest</ID>
     <ID>TooManyFunctions:DesktopTelegramClient.kt:DesktopTelegramClient : TelegramClient</ID>
     <ID>TooManyFunctions:DesktopThumbnailStore.kt:DesktopThumbnailStore : ThumbnailStore</ID>
     <ID>TooManyFunctions:DriveKeys.kt:DriveKeys</ID>

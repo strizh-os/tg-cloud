@@ -4,6 +4,8 @@ package com.drdisagree.teledrive.core.telegram
 import com.drdisagree.teledrive.core.common.SafeLog
 import com.drdisagree.teledrive.core.common.runCatchingCancellable
 import com.drdisagree.teledrive.core.files.AppStoragePaths
+import com.drdisagree.teledrive.core.media.FileByteSource
+import com.drdisagree.teledrive.core.media.hasLocalCopy
 import com.drdisagree.teledrive.domain.model.Country
 import com.drdisagree.teledrive.domain.model.LinkMetadata
 import it.tdlight.ClientFactory
@@ -47,6 +49,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** Twin of the Android TdLibTelegramClient; a behavior change made to one belongs in the other. */
@@ -1202,8 +1205,16 @@ class DesktopTelegramClient(
         send(TdApi.DownloadFile(fileId, STREAM_PRIORITY, offset, limit, false))
     }
 
-    override suspend fun readFilePart(fileId: Int, offset: Long, count: Long): ByteArray =
+    override suspend fun readFilePart(fileId: Int, offset: Long, count: Long): ByteArray = try {
         send(TdApi.ReadFilePart(fileId, offset, count)).data
+    } catch (e: TelegramException) {
+        if (!e.isOutsideCache) throw e
+        // A file uploaded from this computer: TDLib knows the original but does not read it.
+        val original = getFileInfo(fileId).takeIf { it.hasLocalCopy }?.localPath ?: throw e
+        withContext(Dispatchers.IO) {
+            FileByteSource(File(original)).use { it.read(offset, count.toInt()) }
+        }
+    }
 
     override suspend fun cancelFileDownload(fileId: Int) {
         send(TdApi.CancelDownloadFile(fileId, false))

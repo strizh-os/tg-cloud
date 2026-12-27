@@ -3,6 +3,7 @@ package com.drdisagree.teledrive.desktop
 
 import com.drdisagree.teledrive.desktop.network.DesktopNetworkMonitor
 import com.drdisagree.teledrive.presentation.platform.PlatformCapabilities
+import com.sun.jna.Platform
 
 class DesktopPlatformCapabilities(networkMonitor: DesktopNetworkMonitor) : PlatformCapabilities {
 
@@ -13,6 +14,8 @@ class DesktopPlatformCapabilities(networkMonitor: DesktopNetworkMonitor) : Platf
     override val supportsNotificationSettings: Boolean = false
 
     override val detectsMeteredNetworks: Boolean = networkMonitor.detectsMetered
+
+    override val showsDriveInFileManager: Boolean = Platform.isWindows()
 
     override val supportsBackgroundPlayback: Boolean = false
 

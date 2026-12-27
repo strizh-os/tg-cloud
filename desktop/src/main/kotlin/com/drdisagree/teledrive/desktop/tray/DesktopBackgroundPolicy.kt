@@ -1,3 +1,4 @@
+// Modified for TG-Cloud, a fork of TeleDrive.
 package com.drdisagree.teledrive.desktop.tray
 
 import com.drdisagree.teledrive.core.media.LocalStreamServer
@@ -18,7 +19,7 @@ class DesktopBackgroundPolicy(
 ) {
 
     val keepRunning: Flow<Boolean> = combine(
-        settingsRepository.preferences.map { it.onboardingComplete && it.autoBackupEnabled },
+        settingsRepository.preferences.map { it.runsInBackground },
         transferRepository.observeActiveCount().map { it > 0 },
         streaming()
     ) { backup, transfers, streams -> backup || transfers || streams }

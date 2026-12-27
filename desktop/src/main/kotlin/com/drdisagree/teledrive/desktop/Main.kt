@@ -47,6 +47,7 @@ import com.drdisagree.teledrive.desktop.resources.tray_running_message
 import com.drdisagree.teledrive.desktop.resources.tray_running_title
 import com.drdisagree.teledrive.desktop.resources.tray_update_message
 import com.drdisagree.teledrive.desktop.resources.tray_update_title
+import com.drdisagree.teledrive.desktop.share.DriveSharing
 import com.drdisagree.teledrive.desktop.startup.DesktopAutoStart
 import com.drdisagree.teledrive.desktop.tray.DesktopBackgroundPolicy
 import com.drdisagree.teledrive.desktop.tray.TrayHint
@@ -112,7 +113,7 @@ fun main(args: Array<String>) {
 
     val settingsRepository = getKoin().get<SettingsRepository>()
     val startHidden = DesktopAutoStart.BACKGROUND_ARG in args && runBlocking {
-        settingsRepository.preferences.first().let { it.onboardingComplete && it.autoBackupEnabled }
+        settingsRepository.preferences.first().let { it.runsInBackground }
     }
 
     val backgroundScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -140,9 +141,11 @@ fun main(args: Array<String>) {
         )
     }
 
+    getKoin().get<DriveSharing>().start(backgroundScope)
+
     val autoStart = getKoin().get<DesktopAutoStart>()
     settingsRepository.preferences
-        .map { it.onboardingComplete && it.autoBackupEnabled && it.startWithComputer }
+        .map { it.runsInBackground && it.startWithComputer }
         .distinctUntilChanged()
         .onEach { autoStart.apply(it) }
         .launchIn(backgroundScope)

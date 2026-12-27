@@ -1,3 +1,4 @@
+// Modified for TG-Cloud, a fork of TeleDrive.
 package com.drdisagree.teledrive.core.media
 
 import com.drdisagree.teledrive.core.common.SafeLog
@@ -96,7 +97,7 @@ class LocalStreamServer {
         }
 
         val size = stream.locked { size() }
-        val range = parseRange(request.range, size)
+        val range = parseByteRange(request.range, size)
         if (request.range != null && range == null) {
             writeHead(
                 output,
@@ -171,28 +172,6 @@ class LocalStreamServer {
         }
     }
 
-    private fun parseRange(header: String?, size: Long): LongRange? {
-        val spec = header?.trim()?.takeIf { it.startsWith(RANGE_PREFIX) }
-            ?.removePrefix(RANGE_PREFIX)
-            ?.substringBefore(',')
-            ?.trim()
-            ?: return null
-
-        val dash = spec.indexOf('-')
-        if (dash < 0 || size <= 0) return null
-        val startText = spec.take(dash)
-        val endText = spec.substring(dash + 1)
-
-        if (startText.isEmpty()) {
-            val suffix = endText.toLongOrNull() ?: return null
-            return (size - suffix).coerceAtLeast(0)..(size - 1)
-        }
-
-        val start = startText.toLongOrNull() ?: return null
-        val end = endText.toLongOrNull()?.coerceAtMost(size - 1) ?: (size - 1)
-        return if (start > end) null else start..end
-    }
-
     private fun <T> LocalStream.locked(block: suspend MediaByteSource.() -> T): T =
         runBlocking { lock.withLock { source.block() } }
 
@@ -203,7 +182,6 @@ class LocalStreamServer {
         const val MAX_STREAMS = 3
         const val MAX_LINE = 8 * 1024
         const val READ_TIMEOUT_MS = 60_000
-        const val RANGE_PREFIX = "bytes="
         const val FALLBACK_MIME = "application/octet-stream"
         const val TAG = "LocalStreamServer"
     }

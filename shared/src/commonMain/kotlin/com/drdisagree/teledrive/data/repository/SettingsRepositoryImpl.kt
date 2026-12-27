@@ -1,3 +1,4 @@
+// Modified for TG-Cloud, a fork of TeleDrive.
 package com.drdisagree.teledrive.data.repository
 
 import androidx.datastore.core.DataStore
@@ -203,7 +204,9 @@ class SettingsRepositoryImpl(
                 ?: defaults.transferRetryCount,
             allowMeteredTransfers = this[PreferenceKeys.ALLOW_METERED_TRANSFERS]
                 ?: defaults.allowMeteredTransfers,
-            debugLogging = this[PreferenceKeys.DEBUG_LOGGING] ?: defaults.debugLogging
+            debugLogging = this[PreferenceKeys.DEBUG_LOGGING] ?: defaults.debugLogging,
+            showInFileManager = this[PreferenceKeys.SHOW_IN_FILE_MANAGER]
+                ?: defaults.showInFileManager
         )
     }
 
@@ -286,6 +289,7 @@ class SettingsRepositoryImpl(
         this[PreferenceKeys.TRANSFER_RETRY_COUNT] = prefs.transferRetryCount
         this[PreferenceKeys.ALLOW_METERED_TRANSFERS] = prefs.allowMeteredTransfers
         this[PreferenceKeys.DEBUG_LOGGING] = prefs.debugLogging
+        this[PreferenceKeys.SHOW_IN_FILE_MANAGER] = prefs.showInFileManager
     }
 
     private inline fun <reified T : Enum<T>> enumOrDefault(name: String?, default: T): T =

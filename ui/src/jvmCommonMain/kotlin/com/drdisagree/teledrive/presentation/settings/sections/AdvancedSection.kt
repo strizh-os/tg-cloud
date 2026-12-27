@@ -1,3 +1,4 @@
+// Modified for TG-Cloud, a fork of TeleDrive.
 package com.drdisagree.teledrive.presentation.settings.sections
 
 import androidx.compose.material.icons.Icons
@@ -19,7 +20,10 @@ import com.drdisagree.teledrive.presentation.settings.SettingsUiState
 import com.drdisagree.teledrive.presentation.settings.SettingsViewModel
 import com.drdisagree.teledrive.resources.Res
 import com.drdisagree.teledrive.resources.settings_debug_logging
+import com.drdisagree.teledrive.resources.settings_file_manager
+import com.drdisagree.teledrive.resources.settings_file_manager_summary
 import com.drdisagree.teledrive.resources.settings_group_debugging
+import com.drdisagree.teledrive.resources.settings_group_file_manager
 import com.drdisagree.teledrive.resources.settings_group_network
 import com.drdisagree.teledrive.resources.settings_group_transfers
 import com.drdisagree.teledrive.resources.settings_parallel_transfers
@@ -90,6 +94,20 @@ internal fun AdvancedSection(
                     viewModel.update { it.copy(transferRetryCount = value) }
                 }
             )
+        }
+    }
+
+    if (capabilities.showsDriveInFileManager) {
+        SettingsGroup(stringResource(Res.string.settings_group_file_manager)) {
+            add {
+                SettingsSwitchRow(
+                    icon = Icons.Filled.FolderOpen,
+                    title = stringResource(Res.string.settings_file_manager),
+                    subtitle = stringResource(Res.string.settings_file_manager_summary),
+                    checked = prefs.showInFileManager,
+                    onChange = { value -> viewModel.update { it.copy(showInFileManager = value) } }
+                )
+            }
         }
     }
 

@@ -1,3 +1,4 @@
+// Modified for TG-Cloud, a fork of TeleDrive.
 package com.drdisagree.teledrive.domain.model
 
 data class UserPreferences(
@@ -71,6 +72,7 @@ data class UserPreferences(
     val transferRetryCount: Int = 3,
     val allowMeteredTransfers: Boolean = true,
     val debugLogging: Boolean = false,
+    val showInFileManager: Boolean = false,
 
     val updateCheckEnabled: Boolean = true,
     val lastUpdateCheckAt: Long = 0L,
@@ -79,4 +81,7 @@ data class UserPreferences(
 
     val proxyEnabled: Boolean = false,
     val activeProxyId: String = ""
-)
+) {
+    val runsInBackground: Boolean
+        get() = onboardingComplete && (autoBackupEnabled || showInFileManager)
+}
