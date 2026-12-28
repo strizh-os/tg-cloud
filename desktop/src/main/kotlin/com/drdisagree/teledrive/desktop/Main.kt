@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.unit.Density
@@ -16,6 +17,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPlacement
+import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import coil3.ImageLoader
@@ -154,6 +156,7 @@ fun main(args: Array<String>) {
         // Small laptops have less room than the usual size, and the taskbar takes some of it
         val room = remember { GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds }
         val windowState = rememberWindowState(
+            position = WindowPosition(Alignment.Center),
             width = minOf(WINDOW_WIDTH, room.width).dp,
             height = minOf(WINDOW_HEIGHT, room.height).dp
         )
