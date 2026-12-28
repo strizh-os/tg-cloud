@@ -68,6 +68,7 @@ import com.drdisagree.teledrive.resources.Res as SharedRes
 import com.drdisagree.teledrive.resources.app_name
 import com.sun.jna.Platform
 import java.awt.Dimension
+import java.awt.GraphicsEnvironment
 import java.awt.Taskbar
 import javax.swing.JOptionPane
 import kotlin.system.exitProcess
@@ -150,7 +151,12 @@ fun main(args: Array<String>) {
     val trayHint = TrayHint(storagePaths.filesDir)
 
     application {
-        val windowState = rememberWindowState(width = 1200.dp, height = 800.dp)
+        // Small laptops have less room than the usual size, and the taskbar takes some of it
+        val room = remember { GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds }
+        val windowState = rememberWindowState(
+            width = minOf(WINDOW_WIDTH, room.width).dp,
+            height = minOf(WINDOW_HEIGHT, room.height).dp
+        )
         var windowVisible by remember { mutableStateOf(!startHidden) }
         var focusRequests by remember { mutableIntStateOf(0) }
         val keepRunning by remember { backgroundPolicy.keepRunning }
@@ -310,5 +316,7 @@ fun main(args: Array<String>) {
     }
 }
 
+private const val WINDOW_WIDTH = 1200
+private const val WINDOW_HEIGHT = 800
 private const val MIN_WINDOW_WIDTH = 480
 private const val MIN_WINDOW_HEIGHT = 600
